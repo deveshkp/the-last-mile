@@ -1,0 +1,94 @@
+contract:
+  vendorId: V001
+  vendorName: "Vendor Financial Services"
+  version: 1
+  effectiveDate: "2026-02-25"
+  approvedBy: "SYSTEM"
+  description: "Schema contract extracted from CSV files"
+
+schema:
+  fields:
+
+    - name: CUSIP
+      type: string
+      required: true
+      maxLength: 20
+    - name: PORTFOLIO
+      type: string
+      required: true
+      maxLength: 50
+    - name: INVNUM
+      type: integer
+      required: true
+      min: 1
+      max: 999999
+    - name: MATURITY
+      type: string
+      required: true
+      maxLength: 20
+    - name: DESC_1
+      type: string
+      required: true
+      maxLength: 255
+    - name: MKT_VALUE
+      type: decimal
+      required: true
+      min: 0
+      max: 99999999999
+    - name: CUR_FACE
+      type: decimal
+      required: true
+      min: 0
+      max: 99999999999
+    - name: ORIG_FACE
+      type: decimal
+      required: true
+      min: 0
+      max: 99999999999
+    - name: PRICE
+      type: decimal
+      required: true
+      min: 0
+      max: 999999
+    - name: WAL
+      type: decimal
+      required: true
+      min: 0
+      max: 999
+
+qualityRules:
+  - rule: NOT_NULL
+    fields: [CUSIP, PORTFOLIO, INVNUM, MKT_VALUE, CUR_FACE, ORIG_FACE, PRICE]
+    severity: HIGH
+
+  - rule: TYPE_CHECK
+    fields: [INVNUM, MKT_VALUE, CUR_FACE, ORIG_FACE, PRICE, WAL]
+    severity: HIGH
+
+  - rule: RANGE_CHECK
+    fields: [PRICE, WAL, MKT_VALUE]
+    severity: MEDIUM
+
+  - rule: DAY_OVER_DAY
+    fields: [MKT_VALUE, PRICE]
+    thresholdPercent: 50
+    severity: MEDIUM
+
+  - rule: FORMAT_CHECK
+    fields: [MATURITY]
+    severity: MEDIUM
+
+  - rule: DUPLICATE_CHECK
+    fields: [CUSIP, PORTFOLIO, INVNUM]
+    severity: HIGH
+
+sanitization:
+  stripBom: true
+  stripSpecialChars: ["\ufeff", ";", "#", "@", "$"]
+  trimWhitespace: true
+  normalizeCase: lowercase_headers
+
+qualityThresholds:
+  fileReject: 50
+  fileWarning: 80
+  recordAutoFix: 90

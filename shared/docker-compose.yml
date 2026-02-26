@@ -1,0 +1,49 @@
+services:
+  db:
+    image: mysql:8.0
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: data_pipeline_qa
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ppassword"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      # Use the Docker network hostname 'db' instead of localhost
+      DATABASE_URL: mysql://root:password@db:3306/data_pipeline_qa
+      # Auth/AI are optional in local dev
+      JWT_SECRET: dev-secret
+      OAUTH_SERVER_URL: ""
+      OWNER_OPEN_ID: ""
+      BUILT_IN_FORGE_API_URL: ""
+      BUILT_IN_FORGE_API_KEY: ""
+      VITE_APP_ID: ""
+      VITE_OAUTH_PORTAL_URL: ""
+      VITE_FRONTEND_FORGE_API_URL: ""
+      VITE_FRONTEND_FORGE_API_KEY: ""
+      VITE_ANALYTICS_ENDPOINT: ""
+      VITE_ANALYTICS_WEBSITE_ID: ""
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+
+volumes:
+  mysql_data:

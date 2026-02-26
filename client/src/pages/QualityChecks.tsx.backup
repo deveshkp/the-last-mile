@@ -1,0 +1,315 @@
+import { trpc } from "@/lib/trpc";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import {
+  ShieldCheck,
+  ShieldAlert,
+  ShieldX,
+  AlertTriangle,
+  CheckCircle2,
+  XCircle,
+  Info,
+  FileText,
+  MessageSquare,
+  Download,
+  Copy,
+} from "lucide-react";
+import { useState, useMemo } from "react";
+
+const SEVERITY_ICON: Record<string, React.ReactNode> = {
+  HIGH: <ShieldX className="h-4 w-4 text-red-500" />,
+  MEDIUM: <ShieldAlert className="h-4 w-4 text-amber-500" />,
+  LOW: <Info className="h-4 w-4 text-blue-500" />,
+};
+
+const STATUS_BADGE: Record<string, string> = {
+  PASSED: "bg-emerald-100 text-emerald-700 border-emerald-200",
+  FAILED: "bg-red-100 text-red-700 border-red-200",
+  WARNING: "bg-amber-100 text-amber-700 border-amber-200",
+};
+
+export default function QualityChecks() {
+  const [selectedBatch, setSelectedBatch] = useState<string>("");
+  const [filterSeverity, setFilterSeverity] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [showNegotiator, setShowNegotiator] = useState(false);
+
+  const { data: batchList, isLoading: batchesLoading } = trpc.batch.list.useQuery();
+  const { data: checks, isLoading: checksLoading } = trpc.quality.byBatch.useQuery(
+    { batchId: selectedBatch },
+    { enabled: !!selectedBatch }
+  );
+  const { data: summary } = trpc.quality.summary.useQuery(
+    { batchId: selectedBatch },
+    { enabled: !!selectedBatch }
+  );
+  const { data: feedback } = trpc.feedback.byBatch.useQuery(
+    { batchId: selectedBatch },
+    { enabled: !!selectedBatch }
+  );
+
+  // Group checks by rule name
+  const grouped = useMemo(() => {
+    if (!checks) return {};
+    let filtered = checks;
+    if (filterSeverity !== "all") {
+      filtered = filtered.filter((c) => c.severity === filterSeverity);
+    }
+    if (filterStatus !== "all") {
+      filtered = filtered.filter((c) => c.status === filterStatus);
+    }
+    const groups: Record<string, typeof checks> = {};
+    for (const check of filtered) {
+      const key = check.ruleName;
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(check);
+    }
+    return groups;
+  }, [checks, filterSeverity, filterStatus]);
+
+  // Stats
+  const totalChecks = checks?.length || 0;
+  const passedChecks = checks?.filter((c) => c.status === "PASSED").length || 0;
+  const failedChecks = checks?.filter((c) => c.status === "FAILED").length || 0;
+  const warningChecks = checks?.filter((c) => c.status === "WARNING").length || 0;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Quality Checks</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Grouped quality validation results by rule type
+        </p>
+      </div>
+
+      {/* Batch Selector & Filters */}
+      <div className="flex flex-wrap items-center gap-3">
+        <Select value={selectedBatch} onValueChange={setSelectedBatch}>
+          <SelectTrigger className="w-[280px]">
+            <SelectValue placeholder="Select a batch..." />
+          </SelectTrigger>
+          <SelectContent>
+            {batchList?.map((b) => (
+              <SelectItem key={b.batchId} value={b.batchId}>
+                {b.fileName} ({b.batchId.slice(0, 16)})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {selectedBatch && (
+          <>
+            <Select value={filterSeverity} onValueChange={setFilterSeverity}>
+              <SelectTrigger className="w-[140px]">
+                <SelectValue placeholder="Severity" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Severity</SelectItem>
+                <SelectItem value="HIGH">High</SelectItem>
+                <SelectItem value="MEDIUM">Medium</SelectItem>
+                <SelectItem value="LOW">Low</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <SelectTrigger className="w-[140px]">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="PASSED">Passed</SelectItem>
+                <SelectItem value="FAILED">Failed</SelectItem>
+                <SelectItem value="WARNING">Warning</SelectItem>
+              </SelectContent>
+            </Select>
+          </>
+        )}
+      </div>
+
+      {!selectedBatch ? (
+        <Card>
+          <CardContent className="py-16 text-center text-muted-foreground">
+            <ShieldCheck className="h-10 w-10 mx-auto mb-3 opacity-40" />
+            <p className="text-sm">Select a batch to view quality check results</p>
+          </CardContent>
+        </Card>
+      ) : checksLoading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-16 w-full" />
+          ))}
+        </div>
+      ) : (
+        <>
+          {/* Summary Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card>
+              <CardContent className="pt-5 pb-4">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                  <ShieldCheck className="h-4 w-4" />
+                  Total Checks
+                </div>
+                <p className="text-xl font-bold">{totalChecks}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="pt-5 pb-4">
+                <div className="flex items-center gap-2 text-sm text-emerald-600 mb-1">
+                  <CheckCircle2 className="h-4 w-4" />
+                  Passed
+                </div>
+                <p className="text-xl font-bold text-emerald-600">{passedChecks}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="pt-5 pb-4">
+                <div className="flex items-center gap-2 text-sm text-red-600 mb-1">
+                  <XCircle className="h-4 w-4" />
+                  Failed
+                </div>
+                <p className="text-xl font-bold text-red-600">{failedChecks}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="pt-5 pb-4">
+                <div className="flex items-center gap-2 text-sm text-amber-600 mb-1">
+                  <AlertTriangle className="h-4 w-4" />
+                  Warnings
+                </div>
+                <p className="text-xl font-bold text-amber-600">{warningChecks}</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Grouped Quality Checks */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-medium">
+                Quality Rules ({Object.keys(grouped).length} rules)
+              </CardTitle>
+              <CardDescription>
+                Expand each rule to see detailed check results
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {Object.keys(grouped).length === 0 ? (
+                <p className="text-sm text-muted-foreground py-8 text-center">
+                  No checks match the current filters
+                </p>
+              ) : (
+                <Accordion type="multiple" className="w-full">
+                  {Object.entries(grouped).map(([ruleName, ruleChecks]) => {
+                    const failed = ruleChecks.filter((c) => c.status === "FAILED").length;
+                    const warned = ruleChecks.filter((c) => c.status === "WARNING").length;
+                    const passed = ruleChecks.filter((c) => c.status === "PASSED").length;
+
+                    return (
+                      <AccordionItem key={ruleName} value={ruleName}>
+                        <AccordionTrigger className="hover:no-underline py-3">
+                          <div className="flex items-center gap-3 text-left">
+                            <span className="font-mono text-sm font-medium">
+                              {ruleName}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {passed > 0 && (
+                                <Badge variant="outline" className={STATUS_BADGE.PASSED}>
+                                  {passed} passed
+                                </Badge>
+                              )}
+                              {failed > 0 && (
+                                <Badge variant="outline" className={STATUS_BADGE.FAILED}>
+                                  {failed} failed
+                                </Badge>
+                              )}
+                              {warned > 0 && (
+                                <Badge variant="outline" className={STATUS_BADGE.WARNING}>
+                                  {warned} warnings
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                        </AccordionTrigger>
+                        <AccordionContent>
+                          <div className="rounded-md border">
+                            <Table>
+                              <TableHeader>
+                                <TableRow>
+                                  <TableHead className="text-xs w-8">Sev</TableHead>
+                                  <TableHead className="text-xs">Field</TableHead>
+                                  <TableHead className="text-xs">Status</TableHead>
+                                  <TableHead className="text-xs">Expected</TableHead>
+                                  <TableHead className="text-xs">Actual</TableHead>
+                                  <TableHead className="text-xs">Message</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {ruleChecks.slice(0, 50).map((check) => (
+                                  <TableRow key={check.id}>
+                                    <TableCell>
+                                      {SEVERITY_ICON[check.severity]}
+                                    </TableCell>
+                                    <TableCell className="font-mono text-xs">
+                                      {check.fieldName}
+                                    </TableCell>
+                                    <TableCell>
+                                      <Badge
+                                        variant="outline"
+                                        className={`text-[10px] ${STATUS_BADGE[check.status] || ""}`}
+                                      >
+                                        {check.status}
+                                      </Badge>
+                                    </TableCell>
+                                    <TableCell className="text-xs max-w-[120px] truncate">
+                                      {check.expectedValue || "—"}
+                                    </TableCell>
+                                    <TableCell className="text-xs max-w-[120px] truncate">
+                                      {check.actualValue || "—"}
+                                    </TableCell>
+                                    <TableCell className="text-xs text-muted-foreground max-w-[200px] truncate">
+                                      {check.message}
+                                    </TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                          {ruleChecks.length > 50 && (
+                            <p className="text-xs text-muted-foreground mt-2 text-center">
+                              Showing 50 of {ruleChecks.length} checks
+                            </p>
+                          )}
+                        </AccordionContent>
+                      </AccordionItem>
+                    );
+                  })}
+                </Accordion>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}

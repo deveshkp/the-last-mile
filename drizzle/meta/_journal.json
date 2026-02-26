@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1771884564899,
+      "tag": "0000_lean_shotgun",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1771884777549,
+      "tag": "0001_kind_bushwacker",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1771985115333,
+      "tag": "0002_keen_abomination",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1772024638101,
+      "tag": "0003_fat_harpoon",
+      "breakpoints": true
+    }
+  ]
+}
